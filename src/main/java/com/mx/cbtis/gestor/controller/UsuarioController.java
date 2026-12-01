@@ -55,19 +55,19 @@ public class UsuarioController {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
 		}
 		
-		Optional<Usuario> optionaluser = usuariotable.findByCorreoPass(
+		List<Usuario> usuariosCoincidentes = usuariotable.findByCorreoPass(
 				userParam.getCorreo_electronico(),
 				userParam.getContrasena());
 		
-		if (optionaluser.isPresent()) {
-			return ResponseEntity.ok(optionaluser.get());
+		if (!usuariosCoincidentes.isEmpty()) {
+			return ResponseEntity.ok(usuariosCoincidentes.get(0));
 		} else {
 			Map<String, Object> error = new HashMap<>();
 			error.put("status", HttpStatus.UNAUTHORIZED.value());
 			error.put("nombre", "000");
 			// H-01: Indicar la causa específica del fallo
-			Optional<Usuario> usuarioPorCorreo = usuariotable.findByCorreo(userParam.getCorreo_electronico());
-			if (usuarioPorCorreo.isEmpty()) {
+			List<Usuario> usuariosPorCorreo = usuariotable.findByCorreo(userParam.getCorreo_electronico());
+			if (usuariosPorCorreo.isEmpty()) {
 				error.put("error", "Usuario no encontrado");
 				error.put("mensaje", "El correo electrónico no se encuentra registrado");
 			} else {
@@ -152,6 +152,18 @@ public class UsuarioController {
 			error.put("mensaje", "La contraseña debe tener al minímo 6 caracteres y combinar letras y números");
 			error.put("resultado", 0);
 			return ResponseEntity.badRequest().body(error);
+		}
+
+		// Evitar cuentas duplicadas con el mismo correo electrónico
+		String correoNormalizado = usuario.getCorreo_electronico().trim();
+		usuario.setCorreo_electronico(correoNormalizado);
+		if (!usuariotable.findByCorreo(correoNormalizado).isEmpty()) {
+			Map<String, Object> error = new HashMap<>();
+			error.put("status", HttpStatus.CONFLICT.value());
+			error.put("error", "Correo existente");
+			error.put("mensaje", "Ya existe un usuario registrado con ese correo electrónico");
+			error.put("resultado", 0);
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
 		}
 		
 		usuariotable.save(usuario);

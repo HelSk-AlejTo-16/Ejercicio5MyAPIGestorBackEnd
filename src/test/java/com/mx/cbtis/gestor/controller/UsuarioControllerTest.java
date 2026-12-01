@@ -46,7 +46,7 @@ public class UsuarioControllerTest {
         u.setCorreo_electronico("lili@test.com");
         u.setContrasena("pass123");
 
-        when(usuariotable.findByCorreoPass("lili@test.com", "pass123")).thenReturn(Optional.of(u));
+        when(usuariotable.findByCorreoPass("lili@test.com", "pass123")).thenReturn(Collections.singletonList(u));
 
         mockMvc.perform(post("/getUsuarioLogin")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -72,8 +72,8 @@ public class UsuarioControllerTest {
         u.setCorreo_electronico("noexiste@test.com");
         u.setContrasena("pass123");
 
-        when(usuariotable.findByCorreoPass("noexiste@test.com", "pass123")).thenReturn(Optional.empty());
-        when(usuariotable.findByCorreo("noexiste@test.com")).thenReturn(Optional.empty());
+        when(usuariotable.findByCorreoPass("noexiste@test.com", "pass123")).thenReturn(Collections.emptyList());
+        when(usuariotable.findByCorreo("noexiste@test.com")).thenReturn(Collections.emptyList());
 
         mockMvc.perform(post("/getUsuarioLogin")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -89,8 +89,8 @@ public class UsuarioControllerTest {
         u.setCorreo_electronico("lili@test.com");
         u.setContrasena("wrongpass");
 
-        when(usuariotable.findByCorreoPass("lili@test.com", "wrongpass")).thenReturn(Optional.empty());
-        when(usuariotable.findByCorreo("lili@test.com")).thenReturn(Optional.of(new Usuario()));
+        when(usuariotable.findByCorreoPass("lili@test.com", "wrongpass")).thenReturn(Collections.emptyList());
+        when(usuariotable.findByCorreo("lili@test.com")).thenReturn(Collections.singletonList(new Usuario()));
 
         mockMvc.perform(post("/getUsuarioLogin")
                 .contentType(MediaType.APPLICATION_JSON)

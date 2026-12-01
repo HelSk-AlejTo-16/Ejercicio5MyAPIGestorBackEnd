@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -132,6 +134,56 @@ class UsuarioControllerRamasTest {
                 .content("{}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.resultado").value(0));
+    }
+
+    @Test
+    @DisplayName("Agregar usuario con correo ya registrado devuelve conflicto (409)")
+    void testAddUsuarioCorreoDuplicado() throws Exception {
+        Usuario existente = new Usuario();
+        existente.setId_usuario(250);
+        existente.setCorreo_electronico("duplicado@test.com");
+        when(usuariotable.findByCorreo("duplicado@test.com")).thenReturn(Arrays.asList(existente));
+
+        mockMvc.perform(post("/addUsuario")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nombre\":\"Duplicado\",\"correo_electronico\":\"duplicado@test.com\",\"contrasena\":\"abc123\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Correo existente"))
+                .andExpect(jsonPath("$.resultado").value(0));
+    }
+
+    @Test
+    @DisplayName("Login con múltiples filas coincidentes históricas no falla y devuelve el usuario más reciente (200)")
+    void testLoginConRegistrosDuplicadosExitoso() throws Exception {
+        Usuario uNuevo = new Usuario();
+        uNuevo.setId_usuario(251);
+        uNuevo.setNombre("Leonel Nuevo");
+        Usuario uViejo = new Usuario();
+        uViejo.setId_usuario(250);
+        uViejo.setNombre("Leonel Viejo");
+
+        when(usuariotable.findByCorreoPass("duplicado@test.com", "abc123"))
+                .thenReturn(Arrays.asList(uNuevo, uViejo));
+
+        mockMvc.perform(post("/getUsuarioLogin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"correo_electronico\":\"duplicado@test.com\",\"contrasena\":\"abc123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id_usuario").value(251))
+                .andExpect(jsonPath("$.nombre").value("Leonel Nuevo"));
+    }
+
+    @Test
+    @DisplayName("Login con contraseña incorrecta y correo duplicado histórico devuelve 401 y no 500")
+    void testLoginConRegistrosDuplicadosPasswordIncorrecto() throws Exception {
+        when(usuariotable.findByCorreo("duplicado@test.com"))
+                .thenReturn(Arrays.asList(new Usuario(), new Usuario()));
+
+        mockMvc.perform(post("/getUsuarioLogin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"correo_electronico\":\"duplicado@test.com\",\"contrasena\":\"wrong999\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Credenciales inválidas"));
     }
 }
 
